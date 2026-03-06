@@ -1,0 +1,527 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>AI Job Matching Platform</title>
+
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <script src="https://unpkg.com/react@18/umd/react.production.min.js" crossorigin></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js" crossorigin></script>
+    <script src="https://unpkg.com/babel-standalone@6/babel.min.js"></script>
+
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: { sans: ['Inter', 'sans-serif'] },
+                    colors: {
+                        primary: '#6366f1',
+                        primaryHover: '#4f46e5',
+                        surface: '#1e293b',
+                        background: '#0f172a',
+                    }
+                }
+            }
+        };
+    </script>
+
+    <style>
+        body { font-family: 'Inter', sans-serif; background-color: #0f172a; color: #f8fafc; }
+        .glass-card { background: rgba(30,41,59,0.7); backdrop-filter: blur(10px); border: 1px solid rgba(255,255,255,0.1); }
+        .custom-scrollbar::-webkit-scrollbar { height: 8px; width: 8px; }
+        .custom-scrollbar::-webkit-scrollbar-track { background: #1e293b; border-radius: 4px; }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background: #475569; border-radius: 4px; }
+        .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: #64748b; }
+    </style>
+</head>
+<body class="min-h-screen bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 text-slate-200">
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, useCallback } = React;
+        const API_URL = 'http://localhost:8000/api';
+
+        const TagInput = ({ tags, setTags, placeholder }) => {
+            const handleKeyDown = (event) => {
+                if (event.key === 'Enter' && event.target.value.trim()) {
+                    event.preventDefault();
+                    const value = event.target.value.trim();
+                    if (!tags.includes(value)) setTags([...tags, value]);
+                    event.target.value = '';
+                }
+            };
+
+            const removeTag = (index) => setTags(tags.filter((_, i) => i !== index));
+
+            return (
+                <div className="flex flex-wrap gap-2 p-2 bg-slate-800/50 border border-slate-700 rounded-lg focus-within:border-primary transition-colors min-h-[46px]">
+                    {tags.map((tag, index) => (
+                        <span key={index} className="flex items-center gap-1 bg-indigo-500/20 text-indigo-300 px-2.5 py-1 rounded-md text-sm font-medium">
+                            {tag}
+                            <button type="button" onClick={() => removeTag(index)} className="hover:text-red-400 focus:outline-none">
+                                <i className="fa-solid fa-xmark"></i>
+                            </button>
+                        </span>
+                    ))}
+                    <input
+                        type="text"
+                        className="bg-transparent border-none outline-none flex-grow text-slate-200 min-w-[120px] text-sm"
+                        onKeyDown={handleKeyDown}
+                        placeholder={placeholder}
+                    />
+                </div>
+            );
+        };
+
+        function App() {
+            const [activeTab, setActiveTab] = useState('profile');
+            const [isLoading, setIsLoading] = useState(false);
+            const [loadingStep, setLoadingStep] = useState('');
+            const [agentResult, setAgentResult] = useState(() => {
+                const saved = localStorage.getItem('lastAgentResult');
+                return saved ? JSON.parse(saved) : null;
+            });
+            const [pipeline, setPipeline] = useState({});
+
+            useEffect(() => {
+                if (agentResult) {
+                    localStorage.setItem('lastAgentResult', JSON.stringify(agentResult));
+                }
+            }, [agentResult]);
+
+            const [profile, setProfile] = useState({
+                full_name: '', current_role: '', target_role: '', experience_years: 0,
+                core_skills: [], programming_languages: [], frameworks_tools: [],
+                education: '', certifications: [], location: '', location_preference: '',
+                expected_salary_min: 0, expected_salary_max: 0, salary_currency: 'INR',
+                work_mode_preference: 'Any', industry_preference: [], seniority_level: 'Mid-Level',
+                notice_period_days: 30, key_achievements: [], portfolio_url: ''
+            });
+
+            const loadExample = async () => {
+                try {
+                    const res = await fetch(`${API_URL}/profile/example`);
+                    if (res.ok) {
+                        setProfile(await res.json());
+                    }
+                } catch (error) {
+                    console.error('Failed to load example profile', error);
+                }
+            };
+
+            const runAgent = async () => {
+                setIsLoading(true);
+                setLoadingStep('Analyzing market data...');
+                let eventSource;
+                try {
+                    eventSource = new EventSource(`${API_URL}/run/stream`);
+                    eventSource.onmessage = (event) => {
+                        const data = JSON.parse(event.data);
+                        if (data.status === 'done') {
+                            eventSource.close();
+                        } else {
+                            setLoadingStep(data.step);
+                        }
+                    };
+                } catch (error) {
+                    console.warn('SSE not available', error);
+                }
+
+                try {
+                    const res = await fetch(`${API_URL}/run`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(profile)
+                    });
+                    if (!res.ok) throw new Error('Agent run failed');
+                    setAgentResult(await res.json());
+                    setActiveTab('dashboard');
+                } catch (error) {
+                    alert(`Error: ${error.message}`);
+                } finally {
+                    if (eventSource) eventSource.close();
+                    setIsLoading(false);
+                }
+            };
+
+            const fetchPipeline = useCallback(async () => {
+                try {
+                    const res = await fetch(`${API_URL}/tracker/pipeline`);
+                    if (res.ok) setPipeline(await res.json());
+                } catch (error) {
+                    console.error('Failed to load pipeline', error);
+                }
+            }, []);
+
+            useEffect(() => {
+                if (activeTab === 'tracker') {
+                    fetchPipeline();
+                }
+            }, [activeTab, fetchPipeline]);
+
+            const handleDragStart = (event, id) => event.dataTransfer.setData('appId', id);
+            const handleDrop = async (event, status) => {
+                const id = event.dataTransfer.getData('appId');
+                if (!id) return;
+                try {
+                    await fetch(`${API_URL}/tracker/${id}/status`, {
+                        method: 'PUT',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ status })
+                    });
+                    fetchPipeline();
+                } catch (error) {
+                    console.error('Failed to update status', error);
+                }
+            };
+
+            const saveJobToTracker = async (job) => {
+                try {
+                    const response = await fetch(`${API_URL}/tracker/save`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ job: job, run_id: 0 })
+                    });
+                    if (response.ok) {
+                        alert(`✅ Saved "${job.company_name}" to your Tracker!`);
+                        fetchPipeline();
+                    } else {
+                        alert('❌ Failed to save job. Backend error.');
+                    }
+                } catch (error) {
+                    alert('Network error: ' + error.message);
+                }
+            };
+
+            const renderProfileTab = () => (
+                <div className="animate-fade-in">
+                    <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-8 gap-4">
+                        <div>
+                            <h2 className="text-2xl font-bold text-white"><i className="fa-solid fa-user-astronaut mr-2 text-primary"></i>Candidate Profile</h2>
+                            <p className="text-slate-400 text-sm mt-1">Configure your experience and preferences to find the perfect role.</p>
+                        </div>
+                        <div className="flex gap-3">
+                            <button onClick={loadExample} className="px-4 py-2 rounded-lg border border-slate-600 text-slate-300 hover:bg-slate-800 hover:text-white transition-all text-sm font-medium">
+                                <i className="fa-solid fa-wand-magic-sparkles mr-2"></i>Load Example
+                            </button>
+                            <button onClick={runAgent} className="px-5 py-2 rounded-lg bg-primary hover:bg-primaryHover text-white shadow-lg shadow-primary/25 transition-all text-sm font-medium flex items-center">
+                                <i className="fa-solid fa-magnifying-glass mr-2"></i>Find Matches
+                            </button>
+                        </div>
+                    </div>
+
+                    <div className="glass-card rounded-xl p-6 md:p-8">
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                            {[
+                                { label: 'Full Name', key: 'full_name', type: 'text', icon: 'fa-user' },
+                                { label: 'Current Role', key: 'current_role', type: 'text', icon: 'fa-briefcase' },
+                                { label: 'Target Role', key: 'target_role', type: 'text', icon: 'fa-bullseye' },
+                                { label: 'Experience (Years)', key: 'experience_years', type: 'number', icon: 'fa-clock' },
+                                { label: 'Expected Min Salary', key: 'expected_salary_min', type: 'number', icon: 'fa-money-bill-wave' },
+                                { label: 'Location', key: 'location', type: 'text', icon: 'fa-location-dot' },
+                            ].map((field) => (
+                                <div key={field.key} className="flex flex-col gap-1.5">
+                                    <label className="text-sm font-medium text-slate-300 ml-1">{field.label}</label>
+                                    <div className="relative">
+                                        <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-500">
+                                            <i className={`fa-solid ${field.icon}`}></i>
+                                        </div>
+                                        <input
+                                            type={field.type}
+                                            value={profile[field.key]}
+                                            onChange={(event) => setProfile({
+                                                ...profile,
+                                                [field.key]: field.type === 'number' ? (parseFloat(event.target.value) || 0) : event.target.value,
+                                            })}
+                                            className="w-full bg-slate-800/50 border border-slate-700 rounded-lg pl-10 pr-4 py-2.5 text-white focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary transition-all sm:text-sm"
+                                        />
+                                    </div>
+                                </div>
+                            ))}
+
+                            <div className="col-span-1 md:col-span-2 flex flex-col gap-1.5 mt-2">
+                                <label className="text-sm font-medium text-slate-300 ml-1">
+                                    Core Skills <span className="text-slate-500 font-normal">(Press Enter to add)</span>
+                                </label>
+                                <TagInput
+                                    tags={profile.core_skills}
+                                    setTags={(tags) => setProfile({ ...profile, core_skills: tags })}
+                                    placeholder="e.g. Python, LLMs, RAG"
+                                />
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            );
+
+            const renderDashboardTab = () => {
+                if (!agentResult) {
+                    return (
+                        <div className="text-center py-20 text-slate-400">
+                            <i className="fa-solid fa-satellite-dish text-6xl mb-4 text-slate-600"></i>
+                            <h3 className="text-xl font-medium text-white mb-2">No Results Yet</h3>
+                            <p>Run the agent from the Profile tab to generate your personalized dashboard.</p>
+                        </div>
+                    );
+                }
+
+                return (
+                    <div className="animate-fade-in space-y-6">
+                        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                            {/* Card 1: Market Demand */}
+                            <div className="glass-card p-5 rounded-xl flex items-center gap-4 border-l-4 border-l-primary overflow-hidden">
+                                <div className="bg-primary/20 p-3 rounded-lg text-primary text-xl shrink-0">
+                                    <i className="fa-solid fa-fire-flame-curved"></i>
+                                </div>
+                                <div className="min-w-0">
+                                    <p className="text-sm text-slate-400 font-medium">Market Demand</p>
+                                    <h4
+                                        className="text-lg font-bold text-white truncate"
+                                        title={agentResult.market_demand}
+                                    >
+                                        {agentResult.market_demand}
+                                    </h4>
+                                </div>
+                            </div>
+
+                            {/* Card 2: Active Jobs */}
+                            <div className="glass-card p-5 rounded-xl flex items-center gap-4 border-l-4 border-l-emerald-500 overflow-hidden">
+                                <div className="bg-emerald-500/20 p-3 rounded-lg text-emerald-400 text-xl shrink-0">
+                                    <i className="fa-solid fa-briefcase"></i>
+                                </div>
+                                <div className="min-w-0">
+                                    <p className="text-sm text-slate-400 font-medium">Active Jobs</p>
+                                    <h4 className="text-xl font-bold text-white truncate">{agentResult.total_active_jobs}</h4>
+                                </div>
+                            </div>
+
+                            {/* Card 3: Profile Score */}
+                            <div className="glass-card p-5 rounded-xl flex items-center gap-4 border-l-4 border-l-amber-500 overflow-hidden">
+                                <div className="bg-amber-500/20 p-3 rounded-lg text-amber-400 text-xl shrink-0">
+                                    <i className="fa-solid fa-star"></i>
+                                </div>
+                                <div className="min-w-0">
+                                    <p className="text-sm text-slate-400 font-medium">Profile Score</p>
+                                    <h4 className="text-xl font-bold text-white truncate">
+                                        {agentResult.profile_score}
+                                        <span className="text-sm text-slate-500"> / 10</span>
+                                    </h4>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div className="glass-card rounded-xl p-6 relative overflow-hidden">
+                            <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-primary via-purple-500 to-emerald-500"></div>
+                            <h3 className="text-lg font-semibold text-white mb-3 flex items-center">
+                                <i className="fa-solid fa-robot text-primary mr-2"></i>AI Agent Summary
+                            </h3>
+                            <p className="text-slate-300 leading-relaxed text-sm md:text-base">
+                                {agentResult.agent_summary}
+                            </p>
+                        </div>
+
+                        <div>
+                            <h3 className="text-xl font-bold text-white mb-4 mt-8 flex items-center">
+                                <i className="fa-solid fa-ranking-star text-amber-400 mr-2"></i>Top Job Matches
+                            </h3>
+                            <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+                                {agentResult.jobs.map((job, index) => (
+                                    <div key={index} className="glass-card rounded-xl p-6 hover:border-primary/50 hover:shadow-lg hover:shadow-primary/10 transition-all flex flex-col justify-between">
+                                        <div>
+                                            <div className="flex justify-between items-start mb-3">
+                                                <div>
+                                                    <h4 className="text-lg font-bold text-white mb-1">{job.job_title}</h4>
+                                                    <p className="text-primary font-medium text-sm">
+                                                        {job.company_name}
+                                                        <span className="text-slate-500 font-normal ml-1">• {job.company_stage}</span>
+                                                    </p>
+                                                </div>
+                                                <div className="flex flex-col items-end">
+                                                    <span className="bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 px-2 py-1 rounded-md text-xs font-bold whitespace-nowrap">
+                                                        {job.match_score.toFixed(0)}% Match
+                                                    </span>
+                                                </div>
+                                            </div>
+
+                                            <div className="flex flex-wrap gap-2 mb-4 text-xs text-slate-400">
+                                                <span className="bg-slate-800 px-2 py-1 rounded flex items-center">
+                                                    <i className="fa-solid fa-location-dot mr-1.5"></i>{job.location}
+                                                </span>
+                                                <span className="bg-slate-800 px-2 py-1 rounded flex items-center">
+                                                    <i className="fa-solid fa-house-laptop mr-1.5"></i>{job.work_mode}
+                                                </span>
+                                                <span className="bg-slate-800 px-2 py-1 rounded flex items-center">
+                                                    <i className="fa-solid fa-sack-dollar mr-1.5"></i>{job.salary_range}
+                                                </span>
+                                            </div>
+
+                                            <div className="mb-5">
+                                                <p className="text-sm text-slate-300 line-clamp-3 mb-2">{job.why_fit}</p>
+                                                {job.skills_gap && job.skills_gap.length > 0 && (
+                                                    <p className="text-xs text-amber-400">
+                                                        <i className="fa-solid fa-triangle-exclamation mr-1"></i>
+                                                        Missing: {job.skills_gap.join(', ')}
+                                                    </p>
+                                                )}
+                                            </div>
+                                        </div>
+
+                                        <div className="flex gap-3 pt-4 border-t border-slate-700/50">
+                                            {/* Smart Apply Button */}
+                                            {job.apply_link && job.apply_link.startsWith('http') ? (
+                                                <a
+                                                    href={job.apply_link}
+                                                    target="_blank"
+                                                    rel="noreferrer"
+                                                    className="flex-1 text-center bg-primary hover:bg-primaryHover text-white py-2 rounded-lg text-sm font-medium transition-colors"
+                                                >
+                                                    <i className="fa-solid fa-paper-plane mr-2"></i>Apply
+                                                </a>
+                                            ) : (
+                                                <button
+                                                    onClick={() => alert('No valid application link was provided by the source.')}
+                                                    className="flex-1 text-center bg-slate-700 text-slate-400 py-2 rounded-lg text-sm font-medium cursor-not-allowed"
+                                                >
+                                                    <i className="fa-solid fa-link-slash mr-2"></i>No Link
+                                                </button>
+                                            )}
+
+                                            {/* Working Save Button */}
+                                            <button
+                                                onClick={() => saveJobToTracker(job)}
+                                                className="px-4 py-2 bg-slate-800 hover:bg-slate-700 hover:text-emerald-400 text-slate-300 rounded-lg text-sm font-medium transition-colors border border-slate-600"
+                                                title="Save to Tracker"
+                                            >
+                                                <i className="fa-solid fa-bookmark"></i>
+                                            </button>
+                                        </div>
+                                    </div>
+                                ))}
+                            </div>
+                        </div>
+                    </div>
+                );
+            };
+
+            const renderTrackerTab = () => {
+                const statuses = ['saved', 'applied', 'interview', 'offer', 'rejected'];
+                const statusColors = {
+                    saved: 'border-slate-500 text-slate-400',
+                    applied: 'border-blue-500 text-blue-400',
+                    interview: 'border-amber-500 text-amber-400',
+                    offer: 'border-emerald-500 text-emerald-400',
+                    rejected: 'border-red-500 text-red-400',
+                };
+
+                return (
+                    <div className="animate-fade-in h-[calc(100vh-180px)] flex flex-col">
+                        <div className="mb-6">
+                            <h2 className="text-2xl font-bold text-white">
+                                <i className="fa-solid fa-kanban mr-2 text-primary"></i>
+                                Application Tracker
+                            </h2>
+                            <p className="text-slate-400 text-sm mt-1">Drag and drop jobs to update their status.</p>
+                        </div>
+
+                        <div className="kanban-board custom-scrollbar flex-1 items-stretch">
+                            {statuses.map((status) => (
+                                <div
+                                    key={status}
+                                    className="kanban-col flex flex-col"
+                                    onDragOver={(event) => event.preventDefault()}
+                                    onDrop={(event) => handleDrop(event, status)}
+                                >
+                                    <div className={`flex items-center justify-between border-b-2 pb-2 mb-4 ${statusColors[status]}`}>
+                                        <h3 className="font-bold text-sm uppercase tracking-wider">{status}</h3>
+                                        <span className="bg-slate-800 text-xs px-2 py-0.5 rounded-full">{(pipeline[status] || []).length}</span>
+                                    </div>
+
+                                    <div className="flex-1 custom-scrollbar overflow-y-auto pr-1">
+                                        {(pipeline[status] || []).map((app) => (
+                                            <div
+                                                key={app.id}
+                                                className="bg-slate-800 hover:bg-slate-750 border border-slate-700 p-4 rounded-lg mb-3 cursor-grab active:cursor-grabbing shadow-sm"
+                                                draggable
+                                                onDragStart={(event) => handleDragStart(event, app.id)}
+                                            >
+                                                <div className="text-primary font-semibold text-sm mb-1">{app.company}</div>
+                                                <div className="text-slate-200 text-sm font-medium leading-snug">{app.job_title}</div>
+                                                <div className="text-slate-500 text-xs mt-3 flex justify-between items-center">
+                                                    <span>
+                                                        <i className="fa-regular fa-clock mr-1"></i>
+                                                        {new Date(app.created_at).toLocaleDateString()}
+                                                    </span>
+                                                    <i className="fa-solid fa-grip-vertical text-slate-600"></i>
+                                                </div>
+                                            </div>
+                                        ))}
+                                    </div>
+                                </div>
+                            ))}
+                        </div>
+                    </div>
+                );
+            };
+
+            return (
+                <div className="container mx-auto px-6 lg:px-12 py-10 relative min-h-screen flex flex-col">
+                    {isLoading && (
+                        <div className="fixed inset-0 z-50 flex items-center justify-center backdrop-blur-sm">
+                            <div className="glass-card border border-slate-700 p-8 rounded-2xl shadow-2xl flex flex-col items-center max-w-sm w-full mx-4 text-center">
+                                <div className="w-16 h-16 border-4 border-slate-600 border-t-primary rounded-full animate-spin mb-6"></div>
+                                <h2 className="text-xl font-bold text-white mb-2">Agent is working</h2>
+                                <p className="text-primary font-mono text-sm bg-primary/10 px-4 py-2 rounded-lg inline-block">{loadingStep}</p>
+                            </div>
+                        </div>
+                    )}
+
+                    <header className="flex flex-col md:flex-row justify-between items-center py-6 border-b border-slate-800 mb-8">
+                        <div className="flex items-center gap-3 mb-4 md:mb-0">
+                            <div className="bg-gradient-to-br from-primary to-emerald-400 text-white w-10 h-10 rounded-xl flex items-center justify-center text-xl shadow-lg shadow-primary/20">
+                                <i className="fa-solid fa-robot"></i>
+                            </div>
+                            <h1 className="text-2xl font-bold tracking-tight text-white">
+                                Match<span className="text-primary">Agent</span>
+                            </h1>
+                        </div>
+
+                        <nav className="flex bg-slate-800/50 p-1 rounded-lg border border-slate-700">
+                            {[
+                                { id: 'profile', icon: 'fa-user', label: 'Profile' },
+                                { id: 'dashboard', icon: 'fa-chart-pie', label: 'Results' },
+                                { id: 'tracker', icon: 'fa-kanban', label: 'Tracker' },
+                            ].map((tab) => (
+                                <button
+                                    key={tab.id}
+                                    className={`px-5 py-2 rounded-md text-sm font-medium transition-all flex items-center gap-2 ${activeTab === tab.id ? 'bg-slate-700 text-white shadow-sm' : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/50'}`}
+                                    onClick={() => setActiveTab(tab.id)}
+                                >
+                                    <i className={`fa-solid ${tab.icon}`}></i>
+                                    {tab.label}
+                                </button>
+                            ))}
+                        </nav>
+                    </header>
+
+                    <main className="flex-grow">
+                        {activeTab === 'profile' && renderProfileTab()}
+                        {activeTab === 'dashboard' && renderDashboardTab()}
+                        {activeTab === 'tracker' && renderTrackerTab()}
+                    </main>
+
+                    <footer className="py-6 mt-12 border-t border-slate-800 text-center text-slate-500 text-sm">
+                        <p>Powered by FastAPI, React, and Google Gemini AI</p>
+                    </footer>
+                </div>
+            );
+        }
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>

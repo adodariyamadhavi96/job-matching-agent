@@ -1,0 +1,28 @@
+# Environments
+.env
+.venv
+env/
+venv/
+ENV/
+env.bak/
+venv.bak/
+
+# Byte-compiled / optimized / DLL files
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Outputs and Data
+outputs/
+data/profiles/*.json
+!data/profiles/example_profile.json
+*.log
+
+# OS generated files
+.DS_Store
+Thumbs.db
+
+# Databases
+*.sqlite
+*.db
+.pytest_cache/

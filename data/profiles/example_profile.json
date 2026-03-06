@@ -1,0 +1,46 @@
+{
+  "full_name": "Jane Doe",
+  "current_role": "Data Analyst",
+  "target_role": "Senior Data Scientist",
+  "experience_years": 3.5,
+  "core_skills": [
+    "Python",
+    "SQL",
+    "Machine Learning",
+    "Data Visualization"
+  ],
+  "programming_languages": [
+    "Python",
+    "R",
+    "SQL"
+  ],
+  "frameworks_tools": [
+    "Pandas",
+    "Scikit-Learn",
+    "Tableau",
+    "Jupyter"
+  ],
+  "education": "M.S. in Computer Science, Stanford University",
+  "certifications": [
+    "AWS Certified Cloud Practitioner",
+    "Coursera Machine Learning Specialization"
+  ],
+  "location": "San Francisco, CA",
+  "location_preference": "Remote or Bay Area",
+  "expected_salary_min": 120000,
+  "expected_salary_max": 160000,
+  "salary_currency": "USD",
+  "work_mode_preference": "Remote",
+  "industry_preference": [
+    "Tech",
+    "Finance",
+    "Healthcare"
+  ],
+  "seniority_level": "Mid-Level",
+  "notice_period_days": 30,
+  "key_achievements": [
+    "Reduced data processing time by 40% using optimized SQL queries.",
+    "Built a customer churn prediction model with 85% accuracy."
+  ],
+  "portfolio_url": "https://github.com/janedoe"
+}

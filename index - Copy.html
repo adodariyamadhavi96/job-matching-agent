@@ -1,0 +1,690 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>AI Job Matching Agent</title>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Syne:wght@600;800&display=swap" rel="stylesheet" />
+    <script src="https://unpkg.com/react@18/umd/react.production.min.js" crossorigin></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js" crossorigin></script>
+    <script src="https://unpkg.com/babel-standalone@6/babel.min.js"></script>
+    <style>
+        :root {
+            --bg-deep: #080b10;
+            --bg-panel: #111827;
+            --bg-panel-hover: #1f2937;
+            --cyan: #00d4ff;
+            --amber: #f5a623;
+            --green: #00e676;
+            --red: #ff5252;
+            --text-main: #e5e7eb;
+            --text-muted: #9ca3af;
+            --border: #374151;
+            --font-code: 'JetBrains Mono', monospace;
+            --font-head: 'Syne', sans-serif;
+        }
+
+        body {
+            margin: 0;
+            background-color: var(--bg-deep);
+            color: var(--text-main);
+            font-family: var(--font-code);
+            line-height: 1.5;
+        }
+
+        h1,
+        h2,
+        h3 {
+            font-family: var(--font-head);
+            margin-top: 0;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+
+        nav {
+            display: flex;
+            gap: 20px;
+            border-bottom: 1px solid var(--border);
+            padding-bottom: 15px;
+            margin-bottom: 30px;
+        }
+
+        nav button {
+            background: none;
+            border: none;
+            color: var(--text-muted);
+            font-family: var(--font-head);
+            font-size: 1.2rem;
+            cursor: pointer;
+            padding: 5px 10px;
+        }
+
+        nav button.active {
+            color: var(--cyan);
+            border-bottom: 2px solid var(--cyan);
+        }
+
+        .form-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+        }
+
+        @media (max-width: 768px) {
+            .form-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .form-group {
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+        }
+
+        label {
+            color: var(--cyan);
+            font-size: 0.9rem;
+        }
+
+        input,
+        select,
+        textarea {
+            background-color: var(--bg-panel);
+            border: 1px solid var(--border);
+            color: white;
+            padding: 10px;
+            border-radius: 4px;
+            font-family: var(--font-code);
+        }
+
+        input:focus,
+        select:focus,
+        textarea:focus {
+            outline: none;
+            border-color: var(--cyan);
+        }
+
+        .btn-primary {
+            background-color: var(--cyan);
+            color: var(--bg-deep);
+            border: none;
+            padding: 12px 24px;
+            font-weight: bold;
+            cursor: pointer;
+            border-radius: 4px;
+            font-family: var(--font-code);
+            transition: opacity 0.2s;
+        }
+
+        .btn-primary:hover {
+            opacity: 0.8;
+        }
+
+        .btn-secondary {
+            background-color: transparent;
+            color: var(--amber);
+            border: 1px solid var(--amber);
+            padding: 12px 24px;
+            cursor: pointer;
+            border-radius: 4px;
+        }
+
+        .tags-container {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 5px;
+            padding: 5px;
+            background: var(--bg-panel);
+            border: 1px solid var(--border);
+            border-radius: 4px;
+            min-height: 42px;
+        }
+
+        .tag {
+            background: var(--border);
+            padding: 2px 8px;
+            border-radius: 12px;
+            font-size: 0.8rem;
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+
+        .tag button {
+            background: none;
+            border: none;
+            color: var(--red);
+            cursor: pointer;
+        }
+
+        .tag-input {
+            border: none;
+            background: transparent;
+            flex-grow: 1;
+            min-width: 100px;
+        }
+
+        .top-stats {
+            display: flex;
+            justify-content: space-between;
+            background: var(--bg-panel);
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            border-left: 4px solid var(--amber);
+        }
+
+        .stat-item {
+            text-align: center;
+        }
+
+        .stat-val {
+            font-size: 1.5rem;
+            color: var(--cyan);
+            font-family: var(--font-head);
+        }
+
+        .terminal-block {
+            background: #000;
+            border: 1px solid var(--border);
+            padding: 15px;
+            border-radius: 4px;
+            color: var(--green);
+            margin-bottom: 20px;
+        }
+
+        .job-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(350px, 1fr));
+            gap: 20px;
+        }
+
+        .job-card {
+            background: var(--bg-panel);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 20px;
+            position: relative;
+        }
+
+        .job-card:hover {
+            border-color: var(--cyan);
+        }
+
+        .rank-badge {
+            position: absolute;
+            top: -10px;
+            left: -10px;
+            background: var(--cyan);
+            color: #000;
+            width: 30px;
+            height: 30px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+        }
+
+        .kanban-board {
+            display: flex;
+            gap: 15px;
+            overflow-x: auto;
+            padding-bottom: 20px;
+        }
+
+        .kanban-col {
+            background: var(--bg-panel);
+            min-width: 300px;
+            border-radius: 8px;
+            padding: 10px;
+            min-height: 400px;
+        }
+
+        .kanban-card {
+            background: var(--bg-panel-hover);
+            padding: 15px;
+            border-radius: 6px;
+            margin-bottom: 10px;
+            cursor: grab;
+            border-left: 3px solid var(--cyan);
+        }
+
+        .overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(8, 11, 16, 0.9);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+        }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+    <script type="text/babel">
+        const { useState, useEffect, useCallback } = React;
+        const API_URL = 'http://localhost:8000/api';
+
+        const TagInput = ({ tags, setTags, placeholder }) => {
+            const handleKeyDown = (event) => {
+                if (event.key === 'Enter' && event.target.value) {
+                    event.preventDefault();
+                    const value = event.target.value.trim();
+                    if (value && !tags.includes(value)) {
+                        setTags([...tags, value]);
+                    }
+                    event.target.value = '';
+                }
+            };
+
+            const removeTag = (indexToRemove) => {
+                setTags(tags.filter((_, index) => index !== indexToRemove));
+            };
+
+            return (
+                <div className="tags-container">
+                    {tags.map((tag, index) => (
+                        <span key={index} className="tag">
+                            {tag}
+                            <button type="button" onClick={() => removeTag(index)}>
+                                &times;
+                            </button>
+                        </span>
+                    ))}
+                    <input
+                        type="text"
+                        className="tag-input"
+                        onKeyDown={handleKeyDown}
+                        placeholder={placeholder}
+                    />
+                </div>
+            );
+        };
+
+        function App() {
+            const [activeTab, setActiveTab] = useState('profile');
+            const [isLoading, setIsLoading] = useState(false);
+            const [loadingStep, setLoadingStep] = useState('');
+            const [agentResult, setAgentResult] = useState(null);
+            const [pipeline, setPipeline] = useState({});
+
+            const [profile, setProfile] = useState({
+                full_name: '',
+                current_role: '',
+                target_role: '',
+                experience_years: 0,
+                core_skills: [],
+                programming_languages: [],
+                frameworks_tools: [],
+                education: '',
+                certifications: [],
+                location: '',
+                location_preference: '',
+                expected_salary_min: 0,
+                expected_salary_max: 0,
+                salary_currency: 'INR',
+                work_mode_preference: 'Any',
+                industry_preference: [],
+                seniority_level: 'Mid-Level',
+                notice_period_days: 30,
+                key_achievements: [],
+                portfolio_url: ''
+            });
+
+            const loadExample = async () => {
+                try {
+                    const response = await fetch(`${API_URL}/profile/example`);
+                    if (!response.ok) {
+                        throw new Error('Example profile unavailable');
+                    }
+                    const data = await response.json();
+                    setProfile(data);
+                } catch (error) {
+                    console.error('Failed to load example profile', error);
+                }
+            };
+
+            const runAgent = async () => {
+                setIsLoading(true);
+                setLoadingStep('Initiating run...');
+                let eventSource;
+                try {
+                    eventSource = new EventSource(`${API_URL}/run/stream`);
+                    eventSource.onmessage = (event) => {
+                        const data = JSON.parse(event.data);
+                        if (data.status === 'done') {
+                            eventSource.close();
+                            return;
+                        }
+                        setLoadingStep(data.step);
+                    };
+                } catch (error) {
+                    console.warn('SSE stream unavailable', error);
+                }
+
+                try {
+                    const response = await fetch(`${API_URL}/run`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(profile)
+                    });
+
+                    if (!response.ok) {
+                        throw new Error('Agent run failed');
+                    }
+
+                    const data = await response.json();
+                    setAgentResult(data);
+                    setActiveTab('dashboard');
+                } catch (error) {
+                    alert(`Error: ${error.message}`);
+                } finally {
+                    if (eventSource) {
+                        eventSource.close();
+                    }
+                    setIsLoading(false);
+                }
+            };
+
+            const fetchPipeline = useCallback(async () => {
+                try {
+                    const response = await fetch(`${API_URL}/tracker/pipeline`);
+                    if (response.ok) {
+                        const data = await response.json();
+                        setPipeline(data);
+                    }
+                } catch (error) {
+                    console.error('Failed to load pipeline', error);
+                }
+            }, []);
+
+            useEffect(() => {
+                if (activeTab === 'tracker') {
+                    fetchPipeline();
+                }
+            }, [activeTab, fetchPipeline]);
+
+            const handleDragStart = (event, applicationId) => {
+                event.dataTransfer.setData('applicationId', applicationId);
+            };
+
+            const handleDrop = async (event, newStatus) => {
+                const applicationId = event.dataTransfer.getData('applicationId');
+                if (!applicationId) return;
+                try {
+                    await fetch(`${API_URL}/tracker/${applicationId}/status`, {
+                        method: 'PUT',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ status: newStatus })
+                    });
+                    fetchPipeline();
+                } catch (error) {
+                    console.error('Failed to update status', error);
+                }
+            };
+
+            const renderProfileTab = () => (
+                <div>
+                    <h2>Profile Setup</h2>
+                    <div style={{ display: 'flex', gap: '10px', marginBottom: '20px' }}>
+                        <button className="btn-secondary" onClick={loadExample}>
+                            Load Example Profile
+                        </button>
+                        <button className="btn-primary" onClick={runAgent}>
+                            Find My Jobs
+                        </button>
+                    </div>
+
+                    <div className="form-grid">
+                        <div className="form-group">
+                            <label>Full Name</label>
+                            <input
+                                value={profile.full_name}
+                                onChange={(event) =>
+                                    setProfile({ ...profile, full_name: event.target.value })
+                                }
+                            />
+                        </div>
+                        <div className="form-group">
+                            <label>Current Role</label>
+                            <input
+                                value={profile.current_role}
+                                onChange={(event) =>
+                                    setProfile({ ...profile, current_role: event.target.value })
+                                }
+                            />
+                        </div>
+                        <div className="form-group">
+                            <label>Target Role</label>
+                            <input
+                                value={profile.target_role}
+                                onChange={(event) =>
+                                    setProfile({ ...profile, target_role: event.target.value })
+                                }
+                            />
+                        </div>
+                        <div className="form-group">
+                            <label>Experience (years)</label>
+                            <input
+                                type="number"
+                                value={profile.experience_years}
+                                onChange={(event) =>
+                                    setProfile({
+                                        ...profile,
+                                        experience_years: parseFloat(event.target.value) || 0
+                                    })
+                                }
+                            />
+                        </div>
+                        <div className="form-group" style={{ gridColumn: '1 / -1' }}>
+                            <label>Core Skills (press Enter to add)</label>
+                            <TagInput
+                                tags={profile.core_skills}
+                                setTags={(tags) => setProfile({ ...profile, core_skills: tags })}
+                                placeholder="e.g. FastAPI"
+                            />
+                        </div>
+                        <div className="form-group">
+                            <label>Expected Minimum Salary</label>
+                            <input
+                                type="number"
+                                value={profile.expected_salary_min}
+                                onChange={(event) =>
+                                    setProfile({
+                                        ...profile,
+                                        expected_salary_min: parseInt(event.target.value, 10) || 0
+                                    })
+                                }
+                            />
+                        </div>
+                    </div>
+                </div>
+            );
+
+            const renderDashboardTab = () => {
+                if (!agentResult) {
+                    return <p>Run the agent first to see personalized results.</p>;
+                }
+                return (
+                    <div>
+                        <div className="top-stats">
+                            <div className="stat-item">
+                                <div>Market Demand</div>
+                                <div className="stat-val">{agentResult.market_demand}</div>
+                            </div>
+                            <div className="stat-item">
+                                <div>Active Jobs</div>
+                                <div className="stat-val">{agentResult.total_active_jobs}</div>
+                            </div>
+                            <div className="stat-item">
+                                <div>Profile Score</div>
+                                <div className="stat-val" style={{ color: 'var(--green)' }}>
+                                    {agentResult.profile_score}/10
+                                </div>
+                            </div>
+                        </div>
+
+                        <div className="terminal-block">&gt; {agentResult.agent_summary}</div>
+
+                        <h3>Top Job Matches</h3>
+                        <div className="job-grid">
+                            {agentResult.jobs.map((job, index) => (
+                                <div key={index} className="job-card">
+                                    <div className="rank-badge">{job.rank}</div>
+                                    <h4 style={{ color: 'var(--cyan)', margin: '0 0 5px 0' }}>
+                                        {job.job_title}
+                                    </h4>
+                                    <div style={{ color: 'var(--amber)', marginBottom: '10px' }}>
+                                        {job.company_name} ({job.company_stage})
+                                    </div>
+                                    <div>
+                                        <strong>Match:</strong>{' '}
+                                        <span style={{ color: 'var(--green)' }}>
+                                            {job.match_score.toFixed(1)}%
+                                        </span>
+                                    </div>
+                                    <div>
+                                        <strong>Probability:</strong> {job.hiring_probability.toFixed(1)}%
+                                    </div>
+                                    <div
+                                        style={{ fontSize: '0.8rem', marginTop: '10px', color: 'var(--text-muted)' }}
+                                    >
+                                        Skills Gap: {job.skills_gap.join(', ') || 'None'}
+                                    </div>
+                                    <div style={{ marginTop: '15px', display: 'flex', gap: '10px' }}>
+                                        <a
+                                            href={job.apply_link}
+                                            target="_blank"
+                                            rel="noreferrer"
+                                            className="btn-primary"
+                                            style={{ textDecoration: 'none', padding: '8px 12px', fontSize: '0.9rem' }}
+                                        >
+                                            Apply Now
+                                        </a>
+                                        <button
+                                            className="btn-secondary"
+                                            style={{ padding: '8px 12px', fontSize: '0.9rem' }}
+                                            onClick={() => alert('Save endpoint not yet wired')}
+                                        >
+                                            Save Job
+                                        </button>
+                                    </div>
+                                </div>
+                            ))}
+                        </div>
+                    </div>
+                );
+            };
+
+            const renderTrackerTab = () => {
+                const statuses = [
+                    'saved',
+                    'applied',
+                    'screening',
+                    'interview',
+                    'final_round',
+                    'offer',
+                    'rejected',
+                    'withdrawn'
+                ];
+                return (
+                    <div>
+                        <h2>Application Tracker</h2>
+                        <div className="kanban-board">
+                            {statuses.map((status) => (
+                                <div
+                                    key={status}
+                                    className="kanban-col"
+                                    onDragOver={(event) => event.preventDefault()}
+                                    onDrop={(event) => handleDrop(event, status)}
+                                >
+                                    <h3
+                                        style={{
+                                            textTransform: 'capitalize',
+                                            borderBottom: '1px solid var(--border)',
+                                            paddingBottom: '10px'
+                                        }}
+                                    >
+                                        {status.replace('_', ' ')}
+                                    </h3>
+                                    {(pipeline[status] || []).map((application) => (
+                                        <div
+                                            key={application.id}
+                                            className="kanban-card"
+                                            draggable
+                                            onDragStart={(event) => handleDragStart(event, application.id)}
+                                        >
+                                            <div style={{ color: 'var(--cyan)', fontWeight: 'bold' }}>
+                                                {application.company}
+                                            </div>
+                                            <div style={{ fontSize: '0.9rem' }}>{application.job_title}</div>
+                                            {application.notes ? (
+                                                <div style={{ fontSize: '0.75rem', marginTop: '8px', color: 'var(--text-muted)' }}>
+                                                    {application.notes}
+                                                </div>
+                                            ) : null}
+                                        </div>
+                                    ))}
+                                </div>
+                            ))}
+                        </div>
+                    </div>
+                );
+            };
+
+            return (
+                <div className="container">
+                    {isLoading && (
+                        <div className="overlay">
+                            <h2 style={{ color: 'var(--cyan)' }}>Agent is working...</h2>
+                            <p style={{ color: 'var(--green)', fontSize: '1.2rem', fontFamily: 'var(--font-code)' }}>
+                                &gt; {loadingStep}
+                            </p>
+                        </div>
+                    )}
+
+                    <h1>Job Matching Agent Dashboard</h1>
+                    <nav>
+                        <button
+                            className={activeTab === 'profile' ? 'active' : ''}
+                            onClick={() => setActiveTab('profile')}
+                        >
+                            1. Profile Setup
+                        </button>
+                        <button
+                            className={activeTab === 'dashboard' ? 'active' : ''}
+                            onClick={() => setActiveTab('dashboard')}
+                        >
+                            2. Results
+                        </button>
+                        <button
+                            className={activeTab === 'tracker' ? 'active' : ''}
+                            onClick={() => setActiveTab('tracker')}
+                        >
+                            3. Tracker
+                        </button>
+                    </nav>
+
+                    {activeTab === 'profile' && renderProfileTab()}
+                    {activeTab === 'dashboard' && renderDashboardTab()}
+                    {activeTab === 'tracker' && renderTrackerTab()}
+                </div>
+            );
+        }
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
