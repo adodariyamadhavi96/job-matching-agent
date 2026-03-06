@@ -29,7 +29,7 @@ An intelligent, full-stack application that acts as your personal AI recruiter. 
 
 | Profile Setup | AI Results Dashboard | Application Tracker |
 | :---: | :---: | :---: |
-| ![Profile Setup](assets/profile.PNG) | ![AI Dashboard](assets/dashboard.jpg) | ![Kanban Tracker](assets/tracker.jpg) |
+| ![Profile Setup](assets/profile.PNG) | ![AI Dashboard](assets/dashboard.PNG) | ![Kanban Tracker](assets/tracker.PNG) |
 ---
 
 ## ⚙️ Installation & Setup
