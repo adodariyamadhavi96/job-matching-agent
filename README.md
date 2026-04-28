@@ -6,7 +6,7 @@
 ![TailwindCSS](https://img.shields.io/badge/Tailwind_CSS-38B2AC?logo=tailwind-css&logoColor=white)
 ![Gemini](https://img.shields.io/badge/Google_Gemini-AI-orange?logo=google)
 
-An intelligent, full-stack application that acts as your personal AI recruiter. It takes your candidate profile, searches the live web for active job listings, and uses Large Language Models (LLMs) to score, rank, and explain your best market matches.
+CareerPilot/MatchAgent is an intelligent, full-stack application that acts as your personal AI recruiter. It takes your candidate profile, searches the live web for active job listings, and uses Large Language Models (LLMs) to score, rank, and explain your best market matches.
 
 ## ✨ Key Features
 
