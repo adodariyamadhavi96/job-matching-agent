@@ -1,4 +1,4 @@
-# 🚀 AI-Powered Job Matching Agent
+# 🚀 CareerPilot — AI-Powered Job Matching Agent
 
 ![Python](https://img.shields.io/badge/Python-3.12-blue?logo=python&logoColor=white)
 ![FastAPI](https://img.shields.io/badge/FastAPI-0.100+-009688?logo=fastapi&logoColor=white)
